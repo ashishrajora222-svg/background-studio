@@ -53,6 +53,7 @@ h2{font-size:17px;margin:4px 0 10px;font-weight:800}
 .ctl label span{color:var(--mute);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;height:32px;accent-color:var(--red)}
 .seg{display:flex;background:#101114;border-radius:12px;padding:3px;gap:3px;margin:6px 0 12px}
+.seg.grid2{display:grid;grid-template-columns:1fr 1fr}
 .seg button{flex:1;appearance:none;border:0;background:none;color:var(--mute);font:600 15px Mukta,sans-serif;min-height:40px;border-radius:9px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:#111}
 .small{font-size:13px;color:var(--mute);margin:2px 0 0}
@@ -114,7 +115,9 @@ input[type=color]{width:56px;height:40px;border:0;background:none;padding:0}
     <div class="ctl"><label for="wrapIn">Light wrap (blend) <span id="wrapV"></span></label><input type="range" id="wrapIn" min="0" max="100" value="35"></div>
 
     <p class="small">AI model</p>
-    <div class="seg" id="modelSeg"><button data-v="best" aria-pressed="true">Best (बाल/कपड़े)</button><button data-v="fast" aria-pressed="false">Fast (पुराना phone)</button></div>
+    <div class="seg grid2" id="modelSeg"><button data-v="pro" aria-pressed="true">Pro AI (upload)</button><button data-v="green" aria-pressed="false">Green screen</button><button data-v="best" aria-pressed="false">Best (Live)</button><button data-v="fast" aria-pressed="false">Fast (पुराना phone)</button></div>
+    <p class="small" id="modelNote"></p>
+    <div class="colorrow" id="keyRow" hidden><input type="color" id="keyIn" value="#00b140" aria-label="Green screen का रंग"><span class="small">कपड़े का रंग (ज़रूरत हो तो बदलें)</span></div>
     <p class="small">Output</p>
     <div class="seg" id="resSeg"><button data-v="1920" aria-pressed="true">1080p</button><button data-v="1280" aria-pressed="false">720p</button></div>
     <p class="small" id="info"></p>
@@ -146,9 +149,9 @@ import {ImageSegmenter} from './vision_bundle.mjs';
 {
 const $ = s => document.querySelector(s);
 const cv = $('#cv'), video = $('#vid');
-const S = {bg:'p0', color:'#123a8c', blur:.6, soft:.45, cut:.5, smooth:.6, wrap:.35, model:'best', res:1920, facing:'user'};
+const S = {key:'#00b140', bg:'p0', color:'#123a8c', blur:.6, soft:.45, cut:.5, smooth:.6, wrap:.35, model:'pro', res:1920, facing:'user'};
 const MODELS = {best:'models/selfie_multiclass_256x256.b64.txt', fast:'models/selfie_segmenter.b64.txt'};
-let mode = null, exporting = false, curFile = null, seg = null, segBusy = false, lastTs = 0, segAvg = 15, segEvery = 1, frameN = 0;
+let segKey = '', mode = null, exporting = false, curFile = null, seg = null, segBusy = false, lastTs = 0, segAvg = 15, segEvery = 1, frameN = 0;
 let stream = null, rec = null, chunks = [], recMime = '', recStart = 0, recTimer = 0, outBlob = null, cancelled = false;
 let actx = null, gainN = null, destN = null, wakeLock = null;
 const dlP = (window.claude && window.claude.use) ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
@@ -165,7 +168,8 @@ const FS = {
   prep: HP + 'uniform sampler2D t,a;uniform vec4 uvx;uniform float useA;void main(){vec3 c=texture2D(t,v*uvx.xy+uvx.zw).rgb;float k=max(mix(1.,1.-texture2D(a,v).r,useA),0.);gl_FragColor=vec4(c*k,k);}',
   blur: HP + 'uniform sampler2D t;uniform vec2 d;void main(){vec4 c=texture2D(t,v)*.227027;c+=(texture2D(t,v+d*1.384615)+texture2D(t,v-d*1.384615))*.316216;c+=(texture2D(t,v+d*3.230769)+texture2D(t,v-d*3.230769))*.070270;gl_FragColor=c;}',
   refine: HP + 'uniform sampler2D m,f;uniform vec2 ms;uniform float rad,lo,hi;void main(){vec3 c0=texture2D(f,v).rgb;float acc=0.,ws=0.;for(int i=-2;i<=2;i++){for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j))*ms*rad;vec3 dc=texture2D(f,v+o).rgb-c0;float w=exp(-dot(dc,dc)*30.-float(i*i+j*j)*.3);acc+=texture2D(m,v+o).r*w;ws+=w;}}float a=smoothstep(lo,hi,acc/ws);gl_FragColor=vec4(a,a,a,1.);}',
-  comp: HP + 'uniform sampler2D f,a,bg,bb;uniform float mode,wrap;uniform vec3 col;uniform vec4 bgx;void main(){vec3 fg=texture2D(f,v).rgb;if(mode<.5){gl_FragColor=vec4(fg,1.);return;}float al=texture2D(a,v).r;vec4 s=texture2D(bb,v);vec3 bl=s.rgb/max(s.a,.004);vec3 b=bl;if(mode<1.5)b=texture2D(bg,v*bgx.xy+bgx.zw).rgb;if(mode>2.5){b=col;bl=col;}vec3 o=mix(b,fg,al);float e=al*(1.-al)*4.;o=mix(o,mix(o,bl,.65),e*wrap);gl_FragColor=vec4(o,1.);}'
+  key: HP + 'uniform sampler2D f;uniform vec3 k;uniform float sim,smo;vec2 cc(vec3 c){return vec2(-.169*c.r-.331*c.g+.5*c.b,.5*c.r-.419*c.g-.081*c.b);}void main(){vec3 c=texture2D(f,v).rgb;float d=distance(cc(c),cc(k));float a=smoothstep(sim,sim+smo,d);gl_FragColor=vec4(a,a,a,1.);}',
+  comp: HP + 'uniform sampler2D f,a,bg,bb;uniform float mode,wrap,spill;uniform vec3 col;uniform vec4 bgx;void main(){vec3 fg=texture2D(f,v).rgb;fg.g=mix(fg.g,min(fg.g,max(fg.r,fg.b)),spill);if(mode<.5){gl_FragColor=vec4(fg,1.);return;}float al=texture2D(a,v).r;vec4 s=texture2D(bb,v);vec3 bl=s.rgb/max(s.a,.004);vec3 b=bl;if(mode<1.5)b=texture2D(bg,v*bgx.xy+bgx.zw).rgb;if(mode>2.5){b=col;bl=col;}vec3 o=mix(b,fg,al);float e=al*(1.-al)*4.;o=mix(o,mix(o,bl,.65),e*wrap);gl_FragColor=vec4(o,1.);}'
 };
 const P = {};
 function prog(fs) {
@@ -300,7 +304,10 @@ function draw() {
   }
   const mcode = S.bg === 'none' ? 0 : S.bg === 'blur' ? 2 : S.bg === 'color' ? 3 : 1;
   const w = .04 + S.soft * .22, c = .3 + S.cut * .45;
-  pass(P.refine, A, {ms:[1 / (mW || 256), 1 / (mH || 256)], rad: .6 + S.soft * 1.2, lo: Math.max(0, c - w), hi: Math.min(1, c + w)}, {m:texM, f:texV});
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  if (S.model === 'green') pass(P.key, A, {k: hex(S.key), sim: .04 + S.cut * .16, smo: .02 + S.soft * .14}, {f:texV});
+  else if (S.model === 'pro' && rvmMask) { const b = (S.cut - .5) * .4; pass(P.refine, A, {ms:[1 / mW, 1 / mH], rad: .4 + S.soft * .6, lo: Math.max(0, .03 + b), hi: Math.min(1, .97 + b)}, {m:texM, f:texV}); }
+  else pass(P.refine, A, {ms:[1 / (mW || 256), 1 / (mH || 256)], rad: .6 + S.soft * 1.2, lo: Math.max(0, c - w), hi: Math.min(1, c + w)}, {m:texM, f:texV});
   if (mcode === 2) {
     pass(P.prep, B1, {uvx:[1,1,0,0], useA:1}, {t:texV, a:A.t});
     const st = .6 + S.blur * 3.2;
@@ -310,7 +317,7 @@ function draw() {
     pass(P.blur, B2, {d:[2 / B1.w, 0]}, {t:B1.t}); pass(P.blur, B1, {d:[0, 2 / B1.h]}, {t:B2.t});
   }
   const col = [1, 3, 5].map(i => parseInt(S.color.slice(i, i + 2), 16) / 255);
-  pass(P.comp, null, {mode:mcode, wrap:S.wrap, col, bgx:cover(bgAspect)}, {f:texV, a:A.t, bg:texBg, bb:B1.t});
+  pass(P.comp, null, {mode:mcode, wrap:S.wrap, spill: S.model === 'green' ? 1 : 0, col, bgx:cover(bgAspect)}, {f:texV, a:A.t, bg:texBg, bb:B1.t});
 }
 function loop() {
   requestAnimationFrame(loop);
@@ -318,7 +325,9 @@ function loop() {
   if (newFrame) {
     newFrame = !hasVFC;
     if (mode === 'live' && !rec && (video.videoWidth !== lastVW || video.videoHeight !== lastVH)) { lastVW = video.videoWidth; lastVH = video.videoHeight; setSize(lastVW, lastVH); }
-    if (frameN++ % segEvery === 0) runSeg();
+    if (S.model === 'green') { /* chroma key needs no AI */ }
+    else if (S.model === 'pro' && mode === 'file' && video.paused) runRvmPreview();
+    else { rvmMask = false; if (frameN++ % segEvery === 0) runSeg(); }
     gl.bindTexture(gl.TEXTURE_2D, texV); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video); } catch (e) { console.warn(e); }
     dirty = true;
@@ -346,8 +355,56 @@ function unb64(bytes) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
+/* ---------- Pro: Robust Video Matting (recurrent, temporally consistent) ---------- */
+let ort = null, rvm = null, rvmLoading = null, rvmEP = '', rvmMask = false, rvmBusy = false, rvmRec = null;
+const pc = document.createElement('canvas'), pg = pc.getContext('2d', {willReadFrequently: true});
+let rvmIn = null;
+function loadRVM() {
+  if (rvmLoading) return rvmLoading;
+  rvmLoading = (async () => {
+    ort = await import('./ort/ort.all.min.mjs');
+    ort.env.wasm.wasmPaths = new URL('ort/', document.baseURI).href; ort.env.wasm.numThreads = 1;
+    const bytes = unb64(await fetchBytes('models/rvm_mobilenetv3_fp32.b64.txt', 'Pro AI model लोड हो रहा है'));
+    status('Pro AI तैयार हो रहा है…');
+    for (const ep of (navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'])) {
+      try { rvm = await ort.InferenceSession.create(bytes, {executionProviders: [ep], graphOptimizationLevel: 'all'}); rvmEP = ep; break; } catch (e) { console.warn(ep, e); }
+    }
+    if (!rvm) throw new Error('Pro model नहीं चला');
+    status(''); noteModel(); return rvm;
+  })().catch(e => { rvmLoading = null; status('Pro AI लोड नहीं हुआ — ' + (e.message || e)); throw e; });
+  return rvmLoading;
+}
+function rvmReset() { const z = () => new ort.Tensor('float32', new Float32Array(1), [1, 1, 1, 1]); rvmRec = [z(), z(), z(), z()]; }
+async function rvmFrame(src, sw, sh) {
+  const k = Math.min(1, 960 / Math.max(sw, sh)), pw = Math.round(sw * k / 4) * 4, ph = Math.round(sh * k / 4) * 4;
+  if (pc.width !== pw || pc.height !== ph) { pc.width = pw; pc.height = ph; rvmIn = new Float32Array(3 * pw * ph); }
+  pg.drawImage(src, 0, 0, pw, ph);
+  const d = pg.getImageData(0, 0, pw, ph).data, n = pw * ph;
+  for (let i = 0, j = 0; i < n; i++, j += 4) { rvmIn[i] = d[j] / 255; rvmIn[n + i] = d[j + 1] / 255; rvmIn[2 * n + i] = d[j + 2] / 255; }
+  if (!rvmRec) rvmReset();
+  const out = await rvm.run({src: new ort.Tensor('float32', rvmIn, [1, 3, ph, pw]), r1i: rvmRec[0], r2i: rvmRec[1], r3i: rvmRec[2], r4i: rvmRec[3],
+    downsample_ratio: new ort.Tensor('float32', new Float32Array([Math.min(1, 512 / Math.max(pw, ph))]), [1])});
+  rvmRec = [out.r1o, out.r2o, out.r3o, out.r4o];
+  const a = out.pha.data;
+  if (mW !== pw || mH !== ph || !mU || mU.length !== n) { mW = pw; mH = ph; mU = new Uint8Array(n); mF = new Float32Array(n); mFirst = true; }
+  for (let y = 0; y < ph; y++) { const r = y * pw, o = (ph - 1 - y) * pw; for (let x = 0; x < pw; x++) mU[o + x] = Math.max(0, Math.min(255, a[r + x] * 255 + .5)) | 0; }
+  rvmMask = true; maskDirty = true;
+}
+async function runRvmPreview() {
+  if (rvmBusy) return; rvmBusy = true;
+  try { await loadRVM(); rvmReset(); for (let i = 0; i < 3; i++) await rvmFrame(video, video.videoWidth, video.videoHeight); dirty = true; }
+  catch (e) { console.warn(e); } finally { rvmBusy = false; }
+}
+function noteModel() {
+  const t = {pro: 'Pro AI: सबसे साफ़ किनारे, हिलने पर gap नहीं। सिर्फ़ upload वाले video के Save में चलता है; preview रुके हुए frame पर दिखता है।' + (rvmEP ? (rvmEP === 'webgpu' ? ' (GPU से — तेज़)' : ' (इस phone में GPU नहीं मिला — Save बहुत धीमा होगा)') : ''),
+    green: 'Green screen: पीछे हरा कपड़ा लगाएँ। Live और upload दोनों में TV news जैसा साफ़ cut।',
+    best: 'Best: Live के लिए सामान्य AI। सादी दीवार के सामने अच्छा चलता है।', fast: 'Fast: पुराने phone के लिए हल्का AI।'};
+  $('#modelNote').textContent = t[S.model] || ''; $('#keyRow').hidden = S.model !== 'green';
+}
 let loadId = 0;
 async function loadModel(key) {
+  if (key === 'pro' || key === 'green') { noteModel(); if (key === 'pro' && mode === 'file') loadRVM().catch(() => {}); key = 'best'; if (seg && segKey === 'best') return; }
+  segKey = key;
   const id = ++loadId; seg = null; segBusy = true;
   try {
     const buf = unb64(await fetchBytes(MODELS[key], 'AI model लोड हो रहा है'));
@@ -458,6 +515,7 @@ video.addEventListener('seeked', () => { newFrame = true; });
 $('#liveBtn').onclick = startLive;
 async function startLive() {
   if (rec) return;
+  if (S.model === 'pro') { selModel('best'); toast('Live में Pro AI नहीं चलता — Best चुना। सबसे साफ़ Live के लिए Green screen लें।'); }
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nogum');
     const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:S.facing, width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30}}, audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}});
@@ -543,6 +601,7 @@ async function exportExact() {
     }
   };
   await output.start();
+  if (S.model === 'pro') { await loadRVM(); rvmReset(); }
   exporting = true; mFirst = true;
   const sink = new MB.CanvasSink(vt, {width: W, height: H, fit: 'fill', poolSize: 2});
   const t0 = performance.now(); let n = 0;
@@ -550,7 +609,8 @@ async function exportExact() {
     for await (const fr of sink.canvases()) {
       if (cancelled) break;
       const ts = Math.max(Math.round(performance.now()), lastTs + 1); lastTs = ts;
-      try { seg.segmentForVideo(fr.canvas, ts, onSeg); } catch (e) { console.warn(e); }
+      if (S.model === 'pro') await rvmFrame(fr.canvas, W, H);
+      else if (S.model !== 'green') { try { seg.segmentForVideo(fr.canvas, ts, onSeg); } catch (e) { console.warn(e); } }
       gl.bindTexture(gl.TEXTURE_2D, texV); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, fr.canvas);
       draw();
@@ -570,7 +630,7 @@ async function exportExact() {
   } finally { exporting = false; newFrame = true; dirty = true; }
 }
 $('#procBtn').onclick = async () => {
-  if (!seg) { toast('AI model अभी लोड हो रहा है, थोड़ा रुकें।'); return; }
+  if (!seg && S.model !== 'green') { toast('AI model अभी लोड हो रहा है, थोड़ा रुकें।'); return; }
   if (curFile) {
     video.pause(); cancelled = false; setBusy(true); $('#prog').style.width = '0'; $('#ptext').textContent = 'तैयारी…';
     try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { wakeLock = null; }
@@ -645,7 +705,10 @@ function segBtns(id, key, after) {
     S[key] = b.dataset.v; for (const x of $(id).children) x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); after();
   };
 }
-segBtns('#modelSeg', 'model', () => loadModel(S.model));
+segBtns('#modelSeg', 'model', () => { if (S.model === 'pro' && mode === 'live') { selModel('best'); toast('Pro AI सिर्फ़ upload वाले video में चलता है।'); return; } loadModel(S.model); dirty = true; newFrame = true; });
+function selModel(v) { S.model = v; for (const x of $('#modelSeg').children) x.setAttribute('aria-pressed', x.dataset.v === v ? 'true' : 'false'); loadModel(v); dirty = true; }
+$('#keyIn').oninput = e => { S.key = e.target.value; dirty = true; };
+noteModel();
 segBtns('#resSeg', 'res', () => { S.res = +S.res; if (mode && video.videoWidth) { A = null; setSize(video.videoWidth, video.videoHeight); dirty = true; newFrame = true; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && rec) toast('Page छोड़ने पर processing रुक जाती है — इसे खुला रखें।'); });
 }
