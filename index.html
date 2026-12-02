@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Background Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a pro camera app — calm, dark, exact
+   IDEA: a broadcast monitor with a red tally light
+   PICTURE: the composited frame itself, large, at the top
+   COLOUR and TYPE: studio black, warm white ink, tally red accent; Mukta
+   LAYOUT: monitor then controls on phones; monitor left, panel right above 900px */
+:root{color-scheme:dark;--bg:#0d0e11;--ink:#f4f1ea;--mute:#a3a09a;--card:#17191e;--line:#2a2d34;--red:#ff3b30;--blue:#4c8dff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Mukta,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+header{padding:16px max(4vw,14px) 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:24px;line-height:1.05;margin:0;font-weight:800}
+.tally{width:12px;height:12px;border-radius:50%;background:#3a3d44;flex:none}
+.tally.on{background:var(--red);box-shadow:0 0 12px var(--red)}
+.sub{margin:0;color:var(--mute);font-size:14px;flex-basis:100%}
+.wrap{display:grid;gap:14px;padding:8px max(4vw,14px) 28px;max-width:1240px;margin:0 auto}
+@media(min-width:900px){.wrap{grid-template-columns:minmax(0,1fr) 370px;align-items:start}.panel{position:sticky;top:12px}}
+.screen{position:relative;background:#000 repeating-conic-gradient(#121317 0 25%,#0b0c0e 0 50%) 0 0/24px 24px;border-radius:16px;overflow:hidden;display:grid;place-items:center;min-height:300px;border:1px solid var(--line)}
+#cv{display:block;max-width:100%;max-height:min(66vh,760px);width:auto;height:auto}
+#cv.mirror{transform:scaleX(-1)}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:radial-gradient(circle at 50% 35%,#20232b,#0d0e11 70%)}
+.empty .big{font-size:32px;font-weight:800;margin:0;line-height:1.05}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0;max-width:34ch}
+.badge{position:absolute;left:10px;top:10px;background:#000a;backdrop-filter:blur(6px);padding:4px 10px;border-radius:999px;font-size:13px;max-width:calc(100% - 20px)}
+.badge:empty{display:none}
+.recb{position:absolute;right:10px;top:10px;background:var(--red);color:#fff;font-weight:800;padding:3px 10px;border-radius:999px;font-size:14px;font-variant-numeric:tabular-nums}
+.btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px Mukta,system-ui,sans-serif;min-height:46px;padding:8px 16px;border-radius:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn.primary{background:var(--ink);color:#111;border-color:var(--ink)}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.actions .btn{flex:1 1 140px}
+.prog{height:8px;background:var(--card);border-radius:9px;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;width:0;background:var(--red);transition:width .3s}
+.ptext{font-size:14px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+h2{font-size:17px;margin:4px 0 10px;font-weight:800}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;margin-bottom:12px}
+.chip{appearance:none;border:2px solid transparent;border-radius:12px;aspect-ratio:1;background:#222 center/cover;color:#fff;font:600 13px Mukta,sans-serif;display:flex;align-items:flex-end;justify-content:center;padding:4px;cursor:pointer;text-shadow:0 1px 3px #000;position:relative}
+.chip[aria-pressed=true]{border-color:var(--red)}
+.chip.add{background:#101114;border:2px dashed var(--line);align-items:center;color:var(--mute);text-shadow:none}
+.ctl{margin:12px 0}
+.ctl label{display:flex;justify-content:space-between;font-size:15px}
+.ctl label span{color:var(--mute);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;accent-color:var(--red)}
+.seg{display:flex;background:#101114;border-radius:12px;padding:3px;gap:3px;margin:6px 0 12px}
+.seg button{flex:1;appearance:none;border:0;background:none;color:var(--mute);font:600 15px Mukta,sans-serif;min-height:40px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#111}
+.small{font-size:13px;color:var(--mute);margin:2px 0 0}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details li{margin:4px 0;font-size:15px}
+.sheet{position:fixed;inset:0;background:#000c;display:grid;place-items:center;padding:16px;z-index:9}
+.sheet[hidden]{display:none}
+.sheet .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;width:min(520px,100%);max-height:94vh;overflow:auto}
+.sheet video{width:100%;max-height:56vh;background:#000;border-radius:10px;display:block}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#111;padding:8px 16px;border-radius:999px;font-weight:600;z-index:10;max-width:90vw;text-align:center}
+.toast:empty{display:none}
+#vid{position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:0;top:0}
+.colorrow{display:flex;align-items:center;gap:10px;margin:-4px 0 10px}
+input[type=color]{width:56px;height:40px;border:0;background:none;padding:0}
+</style>
+</head>
+<body>
+<header>
+  <span class="tally" id="tally"></span><h1>Background Studio</h1>
+  <p class="sub">आपका वीडियो, पीछे आपकी पसंद का background — AI से, सीधे phone में।</p>
+</header>
+<main class="wrap">
+  <section>
+    <div class="screen">
+      <canvas id="cv" width="1080" height="1920"></canvas>
+      <div class="empty" id="empty">
+        <p class="big">शुरू करें</p>
+        <label class="btn primary">Video upload करें<input type="file" id="fileIn" accept="video/*" hidden></label>
+        <button class="btn" id="liveBtn">Live camera से record</button>
+        <p class="hint">Best quality के लिए: phone के camera app से 1080p में record करें, फिर यहाँ upload करें।</p>
+      </div>
+      <div class="badge" id="status">AI model लोड हो रहा है…</div>
+      <div class="recb" id="recb" hidden>● <span id="rect">00:00</span></div>
+    </div>
+    <div id="progWrap" hidden><div class="prog"><i id="prog"></i></div><div class="ptext" id="ptext"></div></div>
+    <div class="actions" id="fileActs" hidden>
+      <button class="btn" id="playBtn">Preview चलाएँ</button>
+      <button class="btn red" id="procBtn">Process करके Save</button>
+      <button class="btn" id="cancelBtn" hidden>रोकें</button>
+      <label class="btn">दूसरा video<input type="file" id="fileIn2" accept="video/*" hidden></label>
+    </div>
+    <div class="actions" id="liveActs" hidden>
+      <button class="btn red" id="recBtn">Record शुरू</button>
+      <button class="btn" id="flipBtn">Camera बदलें</button>
+      <button class="btn" id="closeLive">बंद करें</button>
+    </div>
+  </section>
+  <aside class="panel">
+    <h2>Background</h2>
+    <div class="chips" id="chips"></div>
+    <div class="colorrow" id="colorRow" hidden><input type="color" id="colorIn" value="#123a8c" aria-label="Background रंग"><span class="small">अपना रंग चुनें</span></div>
+    <div class="ctl" id="blurCtl" hidden><label for="blurIn">Blur कितना <span id="blurV"></span></label><input type="range" id="blurIn" min="0" max="100" value="60"></div>
+
+    <h2>Edges और quality</h2>
+    <div class="ctl"><label for="softIn">Edge softness (बालों के किनारे) <span id="softV"></span></label><input type="range" id="softIn" min="0" max="100" value="35"></div>
+    <div class="ctl"><label for="cutIn">Edge cut (कम = ज़्यादा आप, ज़्यादा = tight) <span id="cutV"></span></label><input type="range" id="cutIn" min="0" max="100" value="58"></div>
+    <div class="ctl"><label for="smIn">Flicker control <span id="smV"></span></label><input type="range" id="smIn" min="0" max="100" value="40"></div>
+    <div class="ctl"><label for="wrapIn">Light wrap (blend) <span id="wrapV"></span></label><input type="range" id="wrapIn" min="0" max="100" value="35"></div>
+
+    <p class="small">AI model</p>
+    <div class="seg" id="modelSeg"><button data-v="best" aria-pressed="true">Best (बाल/कपड़े)</button><button data-v="fast" aria-pressed="false">Fast (पुराना phone)</button></div>
+    <p class="small">Output</p>
+    <div class="seg" id="resSeg"><button data-v="1920" aria-pressed="true">1080p</button><button data-v="1280" aria-pressed="false">720p</button></div>
+    <p class="small" id="info"></p>
+
+    <details>
+      <summary>Strong result के लिए tips</summary>
+      <ul>
+        <li>सामने से रोशनी रखें, पीछे खिड़की न हो।</li>
+        <li>पीछे सादी दीवार हो और आप दीवार से 1–2 कदम आगे बैठें।</li>
+        <li>कपड़ों का रंग दीवार से अलग रखें।</li>
+        <li>Processing हर frame को अलग से बनाती है, इसलिए phone के हिसाब से video की लंबाई से 1–3 गुना समय लग सकता है। Screen on रखें और page खुला रखें।</li>
+        <li>Live camera सिर्फ़ तब चलेगा जब यह page Claude app के बाहर, अपने HTTPS link पर खुला हो।</li>
+      </ul>
+    </details>
+  </aside>
+</main>
+
+<div class="sheet" id="sheet" hidden><div class="box">
+  <h2>तैयार है</h2>
+  <video id="outVid" controls playsinline></video>
+  <p class="small" id="outInfo"></p>
+  <div class="actions"><button class="btn primary" id="saveBtn">Save करें</button><button class="btn" id="againBtn">वापस</button></div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+<video id="vid" playsinline></video>
+
+<script type="module">
+import {ImageSegmenter} from './vision_bundle.mjs';
+{
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), video = $('#vid');
+const S = {bg:'p0', color:'#123a8c', blur:.6, soft:.45, cut:.5, smooth:.6, wrap:.35, model:'best', res:1920, facing:'user'};
+const MODELS = {best:'models/selfie_multiclass_256x256.b64.txt', fast:'models/selfie_segmenter.b64.txt'};
+let mode = null, exporting = false, curFile = null, seg = null, segBusy = false, lastTs = 0, segAvg = 15, segEvery = 1, frameN = 0;
+let stream = null, rec = null, chunks = [], recMime = '', recStart = 0, recTimer = 0, outBlob = null, cancelled = false;
+let actx = null, gainN = null, destN = null, wakeLock = null;
+const dlP = (window.claude && window.claude.use) ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+
+const status = t => { $('#status').textContent = t; };
+let toastT; const toast = t => { $('#toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', 3500); };
+
+/* ---------- WebGL ---------- */
+const gl = cv.getContext('webgl', {alpha:false, antialias:false, premultipliedAlpha:false});
+if (!gl) status('इस browser में WebGL नहीं चल रहा — Chrome या Safari का नया version इस्तेमाल करें।');
+const HP = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;\n';
+const VS = 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+const FS = {
+  prep: HP + 'uniform sampler2D t,a;uniform vec4 uvx;uniform float useA;void main(){vec3 c=texture2D(t,v*uvx.xy+uvx.zw).rgb;float k=max(mix(1.,1.-texture2D(a,v).r,useA),0.);gl_FragColor=vec4(c*k,k);}',
+  blur: HP + 'uniform sampler2D t;uniform vec2 d;void main(){vec4 c=texture2D(t,v)*.227027;c+=(texture2D(t,v+d*1.384615)+texture2D(t,v-d*1.384615))*.316216;c+=(texture2D(t,v+d*3.230769)+texture2D(t,v-d*3.230769))*.070270;gl_FragColor=c;}',
+  refine: HP + 'uniform sampler2D m,f;uniform vec2 ms;uniform float rad,lo,hi;void main(){vec3 c0=texture2D(f,v).rgb;float acc=0.,ws=0.;for(int i=-2;i<=2;i++){for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j))*ms*rad;vec3 dc=texture2D(f,v+o).rgb-c0;float w=exp(-dot(dc,dc)*30.-float(i*i+j*j)*.3);acc+=texture2D(m,v+o).r*w;ws+=w;}}float a=smoothstep(lo,hi,acc/ws);gl_FragColor=vec4(a,a,a,1.);}',
+  comp: HP + 'uniform sampler2D f,a,bg,bb;uniform float mode,wrap;uniform vec3 col;uniform vec4 bgx;void main(){vec3 fg=texture2D(f,v).rgb;if(mode<.5){gl_FragColor=vec4(fg,1.);return;}float al=texture2D(a,v).r;vec4 s=texture2D(bb,v);vec3 bl=s.rgb/max(s.a,.004);vec3 b=bl;if(mode<1.5)b=texture2D(bg,v*bgx.xy+bgx.zw).rgb;if(mode>2.5){b=col;bl=col;}vec3 o=mix(b,fg,al);float e=al*(1.-al)*4.;o=mix(o,mix(o,bl,.65),e*wrap);gl_FragColor=vec4(o,1.);}'
+};
+const P = {};
+function prog(fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  p.u = {}; return p;
+}
+function tex() {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function fbo(w, h) {
+  const t = tex(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); return {t, f, w, h};
+}
+function pass(p, target, uni, texs) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.f : null);
+  gl.viewport(0, 0, target ? target.w : cv.width, target ? target.h : cv.height);
+  gl.useProgram(p);
+  let unit = 0;
+  for (const k in texs) {
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, texs[k]);
+    gl.uniform1i(p.u[k] ??= gl.getUniformLocation(p, k), unit++);
+  }
+  for (const k in uni) {
+    const l = p.u[k] ??= gl.getUniformLocation(p, k), x = uni[k];
+    if (typeof x === 'number') gl.uniform1f(l, x); else gl['uniform' + x.length + 'fv'](l, x);
+  }
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+let texV, texM, texBg, A, B1, B2, bgAspect = 1;
+if (gl) {
+  for (const k in FS) P[k] = prog(FS[k]);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  texV = tex(); texBg = tex(); texM = tex();
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array([255]));
+}
+function setSize(w, h) {
+  const k = Math.min(1, S.res / Math.max(w, h));
+  const W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2;
+  if (cv.width === W && cv.height === H && A) return;
+  cv.width = W; cv.height = H;
+  A = fbo(Math.round(W / 2), Math.round(H / 2));
+  B1 = fbo(Math.max(8, Math.round(W / 6)), Math.max(8, Math.round(H / 6)));
+  B2 = fbo(B1.w, B1.h);
+  $('#info').textContent = `Output: ${W}×${H}`;
+}
+
+/* ---------- mask (temporal smoothing) ---------- */
+let mW = 0, mH = 0, mF = null, mU = null, mP = null, mFirst = true, maskDirty = false, lab = null, stk = null;
+/* removes stray background blobs marked as person, and fills tiny holes inside the person */
+function cleanMask(p, w, h) {
+  const n = w * h;
+  if (!lab || lab.length !== n) { lab = new Int32Array(n); stk = new Int32Array(n); }
+  lab.fill(0);
+  const comps = [null]; let id = 0;
+  for (let i = 0; i < n; i++) {
+    if (lab[i]) continue;
+    const fg = p[i] >= .5; id++; lab[i] = id; let sp = 0, area = 0, sum = 0, edge = false; stk[sp++] = i;
+    while (sp) {
+      const j = stk[--sp], x = j % w, y = (j / w) | 0; area++; sum += p[j];
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true;
+      if (x > 0 && !lab[j - 1] && (p[j - 1] >= .5) === fg) { lab[j - 1] = id; stk[sp++] = j - 1; }
+      if (x < w - 1 && !lab[j + 1] && (p[j + 1] >= .5) === fg) { lab[j + 1] = id; stk[sp++] = j + 1; }
+      if (y > 0 && !lab[j - w] && (p[j - w] >= .5) === fg) { lab[j - w] = id; stk[sp++] = j - w; }
+      if (y < h - 1 && !lab[j + w] && (p[j + w] >= .5) === fg) { lab[j + w] = id; stk[sp++] = j + w; }
+    }
+    comps.push({fg, area, mean: sum / area, edge});
+  }
+  let big = 0; for (let k = 1; k <= id; k++) if (comps[k].fg && comps[k].area > big) big = comps[k].area;
+  const act = new Uint8Array(id + 1);
+  for (let k = 1; k <= id; k++) {
+    const c = comps[k];
+    if (c.fg && c.area < big && !(c.area >= big * .06 && c.mean > .75)) act[k] = 1;      // stray blob -> background
+    else if (!c.fg && !c.edge && c.area < n * .0015) act[k] = 2;                      // tiny hole -> person
+  }
+  for (let i = 0; i < n; i++) { const a = act[lab[i]]; if (a === 1) p[i] *= .05; else if (a === 2) p[i] = Math.max(p[i], .92); }
+}
+function onSeg(res) {
+  const ms = res.confidenceMasks; if (!ms || !ms.length) return;
+  const m = ms[0], w = m.width, h = m.height, f = m.getAsFloat32Array(), inv = ms.length > 1;
+  if (w !== mW || h !== mH) { mW = w; mH = h; mF = new Float32Array(w * h); mU = new Uint8Array(w * h); mFirst = true; }
+  if (!mP || mP.length !== w * h) mP = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) mP[i] = inv ? 1 - f[i] : f[i];
+  cleanMask(mP, w, h);
+  const s = S.smooth * .7;
+  for (let y = 0; y < h; y++) {
+    const r = y * w, o = (h - 1 - y) * w;
+    for (let x = 0; x < w; x++) {
+      const val = mP[r + x];
+      const p = mF[r + x], a = mFirst ? 0 : s * (1 - Math.min(1, Math.abs(val - p) * 6));
+      const n = p * a + val * (1 - a); mF[r + x] = n; mU[o + x] = n * 255 + .5 | 0;
+    }
+  }
+  mFirst = false; maskDirty = true;
+}
+function runSeg() {
+  if (!seg || segBusy) return;
+  const t0 = performance.now(), ts = Math.max(Math.round(t0), lastTs + 1); lastTs = ts;
+  try { seg.segmentForVideo(video, ts, onSeg); } catch (e) { console.warn(e); }
+  segAvg = segAvg * .9 + (performance.now() - t0) * .1;
+  segEvery = segAvg > 30 ? 2 : 1;
+}
+
+/* ---------- render ---------- */
+let newFrame = true, dirty = true;
+const hasVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+function armVFC() { if (hasVFC) video.requestVideoFrameCallback(() => { newFrame = true; armVFC(); }); }
+function cover(srcAspect) {
+  const ca = cv.width / cv.height;
+  if (srcAspect > ca) { const sx = ca / srcAspect; return [sx, 1, (1 - sx) / 2, 0]; }
+  const sy = srcAspect / ca; return [1, sy, 0, (1 - sy) / 2];
+}
+function draw() {
+  if (!gl || !A) return;
+  if (maskDirty) {
+    gl.bindTexture(gl.TEXTURE_2D, texM); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, mW, mH, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, mU); maskDirty = false;
+  }
+  const mcode = S.bg === 'none' ? 0 : S.bg === 'blur' ? 2 : S.bg === 'color' ? 3 : 1;
+  const w = .04 + S.soft * .22, c = .3 + S.cut * .45;
+  pass(P.refine, A, {ms:[1 / (mW || 256), 1 / (mH || 256)], rad: .6 + S.soft * 1.2, lo: Math.max(0, c - w), hi: Math.min(1, c + w)}, {m:texM, f:texV});
+  if (mcode === 2) {
+    pass(P.prep, B1, {uvx:[1,1,0,0], useA:1}, {t:texV, a:A.t});
+    const st = .6 + S.blur * 3.2;
+    for (let i = 0; i < 3; i++) { pass(P.blur, B2, {d:[st / B1.w, 0]}, {t:B1.t}); pass(P.blur, B1, {d:[0, st / B1.h]}, {t:B2.t}); }
+  } else if (mcode === 1) {
+    pass(P.prep, B1, {uvx:cover(bgAspect), useA:0}, {t:texBg, a:A.t});
+    pass(P.blur, B2, {d:[2 / B1.w, 0]}, {t:B1.t}); pass(P.blur, B1, {d:[0, 2 / B1.h]}, {t:B2.t});
+  }
+  const col = [1, 3, 5].map(i => parseInt(S.color.slice(i, i + 2), 16) / 255);
+  pass(P.comp, null, {mode:mcode, wrap:S.wrap, col, bgx:cover(bgAspect)}, {f:texV, a:A.t, bg:texBg, bb:B1.t});
+}
+function loop() {
+  requestAnimationFrame(loop);
+  if (!mode || exporting || video.readyState < 2 || !gl) return;
+  if (newFrame) {
+    newFrame = !hasVFC;
+    if (mode === 'live' && !rec && (video.videoWidth !== lastVW || video.videoHeight !== lastVH)) { lastVW = video.videoWidth; lastVH = video.videoHeight; setSize(lastVW, lastVH); }
+    if (frameN++ % segEvery === 0) runSeg();
+    gl.bindTexture(gl.TEXTURE_2D, texV); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video); } catch (e) { console.warn(e); }
+    dirty = true;
+  }
+  if (dirty || maskDirty) { draw(); dirty = false; }
+}
+let lastVW = 0, lastVH = 0;
+requestAnimationFrame(loop);
+
+/* ---------- model ---------- */
+async function fetchBytes(url, label) {
+  const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const total = +r.headers.get('content-length') || 0;
+  if (!r.body || !r.body.getReader) return new Uint8Array(await r.arrayBuffer());
+  const rd = r.body.getReader(), parts = []; let got = 0;
+  for (;;) {
+    const {done, value} = await rd.read(); if (done) break;
+    parts.push(value); got += value.length;
+    status(`${label}… ${(got / 1e6).toFixed(1)}${total ? ' / ' + (total / 1e6).toFixed(1) : ''} MB`);
+  }
+  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+function unb64(bytes) {
+  const bin = atob(new TextDecoder().decode(bytes).trim()), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+let loadId = 0;
+async function loadModel(key) {
+  const id = ++loadId; seg = null; segBusy = true;
+  try {
+    const buf = unb64(await fetchBytes(MODELS[key], 'AI model लोड हो रहा है'));
+    status('AI model तैयार हो रहा है…');
+    const base = new URL('.', document.baseURI).href;
+    const fs = {wasmLoaderPath: base + 'wasm/vision_wasm_internal.js', wasmBinaryPath: base + 'wasm/vision_wasm_internal.wasm'};
+    const opts = d => ({baseOptions:{modelAssetBuffer:buf.slice(), delegate:d}, runningMode:'VIDEO', outputConfidenceMasks:true, outputCategoryMask:false});
+    let s, dg = 'GPU';
+    try { s = await ImageSegmenter.createFromOptions(fs, opts('GPU')); } catch (e) { console.warn(e); dg = 'CPU'; s = await ImageSegmenter.createFromOptions(fs, opts('CPU')); }
+    if (id !== loadId) { s.close(); return; }
+    seg = s; segBusy = false; mFirst = true; segAvg = 15;
+    status(''); $('#info').dataset.d = dg;
+    if (mode && video.paused) { newFrame = true; }
+  } catch (e) {
+    console.error(e); status('AI model लोड नहीं हुआ — page reload करें। (' + (e.message || e) + ')');
+  }
+}
+loadModel(S.model);
+
+/* ---------- backgrounds ---------- */
+const presets = [
+  {name:'Studio', paint(g, n) { const r = g.createRadialGradient(n*.5, n*.32, 10, n*.5, n*.45, n*.8); r.addColorStop(0, '#2f5fb8'); r.addColorStop(.55, '#132a5c'); r.addColorStop(1, '#060b1a'); g.fillStyle = r; g.fillRect(0, 0, n, n); }},
+  {name:'Newsroom', paint(g, n) { g.fillStyle = '#0b0d14'; g.fillRect(0, 0, n, n); const cs = ['#d62b2b', '#2b62d6', '#e8e2d0', '#d6a02b']; let s = 7; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280; g.filter = 'blur(' + n * .012 + 'px)'; for (let i = 0; i < 46; i++) { g.globalAlpha = .18 + rnd() * .35; g.fillStyle = cs[i % 4]; g.beginPath(); g.arc(rnd() * n, n * .1 + rnd() * n * .6, n * (.02 + rnd() * .06), 0, 7); g.fill(); } g.globalAlpha = 1; g.filter = 'none'; const fl = g.createLinearGradient(0, n * .6, 0, n); fl.addColorStop(0, '#0b0d1400'); fl.addColorStop(1, '#05060a'); g.fillStyle = fl; g.fillRect(0, 0, n, n); }},
+  {name:'Warm wall', paint(g, n) { const l = g.createLinearGradient(0, 0, n, n); l.addColorStop(0, '#8a5a3c'); l.addColorStop(1, '#3a2418'); g.fillStyle = l; g.fillRect(0, 0, n, n); g.fillStyle = '#ffffff10'; for (let x = 0; x < n; x += n / 9) g.fillRect(x, 0, n / 90, n); const r = g.createRadialGradient(n*.55, n*.35, 0, n*.55, n*.35, n*.6); r.addColorStop(0, '#ffd9a033'); r.addColorStop(1, '#0000'); g.fillStyle = r; g.fillRect(0, 0, n, n); }},
+  {name:'Graphite', paint(g, n) { const r = g.createRadialGradient(n*.5, n*.4, 10, n*.5, n*.5, n*.75); r.addColorStop(0, '#5b5f66'); r.addColorStop(1, '#141518'); g.fillStyle = r; g.fillRect(0, 0, n, n); }}
+];
+const bgs = [];
+function addBg(id, name, canvas, thumb) { bgs.push({id, name, canvas, thumb}); }
+presets.forEach((p, i) => {
+  const c = document.createElement('canvas'); c.width = c.height = 1600; p.paint(c.getContext('2d'), 1600);
+  addBg('p' + i, p.name, c, thumbOf(c));
+});
+function thumbOf(c) { const t = document.createElement('canvas'); t.width = t.height = 120; const g = t.getContext('2d'); const k = Math.max(120 / c.width, 120 / c.height); g.drawImage(c, (120 - c.width * k) / 2, (120 - c.height * k) / 2, c.width * k, c.height * k); return t.toDataURL('image/jpeg', .8); }
+function useBgImage(b) {
+  if (!gl) return;
+  gl.bindTexture(gl.TEXTURE_2D, texBg); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, b.canvas);
+  bgAspect = b.canvas.width / b.canvas.height;
+}
+function renderChips() {
+  const el = $('#chips'); el.textContent = '';
+  const mk = (id, label, img, cls) => {
+    const b = document.createElement('button'); b.className = 'chip' + (cls ? ' ' + cls : ''); b.textContent = label;
+    if (img) b.style.backgroundImage = `url("${img}")`;
+    b.setAttribute('aria-pressed', S.bg === id ? 'true' : 'false');
+    b.onclick = () => selectBg(id); el.appendChild(b); return b;
+  };
+  bgs.forEach(b => mk(b.id, b.name, b.thumb));
+  mk('blur', 'Blur', null).style.background = 'linear-gradient(135deg,#3a4a6b,#7d6b5b)';
+  mk('color', 'रंग', null).style.background = S.color;
+  mk('none', 'Original', null).style.background = '#2b2e35';
+  const add = document.createElement('label'); add.className = 'chip add'; add.textContent = '+ Image';
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; inp.onchange = () => inp.files[0] && loadImage(inp.files[0]);
+  add.appendChild(inp); el.appendChild(add);
+}
+function selectBg(id) {
+  S.bg = id; const b = bgs.find(x => x.id === id); if (b) useBgImage(b);
+  $('#colorRow').hidden = id !== 'color'; $('#blurCtl').hidden = id !== 'blur';
+  renderChips(); dirty = true;
+}
+async function loadImage(file) {
+  try {
+    const url = URL.createObjectURL(file); const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 2048 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    const id = 'u' + Date.now(); addBg(id, 'आपकी image', c, thumbOf(c)); selectBg(id);
+  } catch (e) { toast('यह image नहीं खुली — JPG या PNG आज़माएँ।'); }
+}
+selectBg('p0');
+
+/* ---------- sources ---------- */
+function stopLive() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; }
+function showMode(m) {
+  mode = m; $('#empty').hidden = !!m; $('#fileActs').hidden = m !== 'file'; $('#liveActs').hidden = m !== 'live';
+  cv.classList.toggle('mirror', m === 'live' && S.facing === 'user');
+}
+async function openFile(file) {
+  if (!file || rec) return;
+  stopLive(); video.muted = false; video.srcObject = null;
+  if (video.src) URL.revokeObjectURL(video.src);
+  video.src = URL.createObjectURL(file);
+  await new Promise((ok, no) => { video.onloadedmetadata = ok; video.onerror = () => no(new Error('video')); }).catch(() => null);
+  if (!video.videoWidth) { toast('यह video नहीं खुला — MP4 या MOV आज़माएँ।'); return; }
+  curFile = file;
+  setSize(video.videoWidth, video.videoHeight); showMode('file'); mFirst = true;
+  video.currentTime = Math.min(.1, video.duration / 2); armVFC(); newFrame = true;
+  $('#playBtn').textContent = 'Preview चलाएँ';
+  $('#ptext').textContent = '';
+}
+$('#fileIn').onchange = e => openFile(e.target.files[0]);
+$('#fileIn2').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
+function ensureAudio() {
+  if (actx) return;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  actx = new AC(); const src = actx.createMediaElementSource(video);
+  gainN = actx.createGain(); destN = actx.createMediaStreamDestination();
+  src.connect(destN); src.connect(gainN); gainN.connect(actx.destination);
+}
+$('#playBtn').onclick = async () => {
+  ensureAudio(); if (actx) await actx.resume().catch(() => {});
+  if (gainN) gainN.gain.value = 1;
+  if (video.paused) { await video.play().catch(() => {}); $('#playBtn').textContent = 'Pause'; }
+  else { video.pause(); $('#playBtn').textContent = 'Preview चलाएँ'; }
+};
+video.addEventListener('pause', () => { if (mode === 'file' && !rec) $('#playBtn').textContent = 'Preview चलाएँ'; });
+video.addEventListener('seeked', () => { newFrame = true; });
+$('#liveBtn').onclick = startLive;
+async function startLive() {
+  if (rec) return;
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nogum');
+    const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:S.facing, width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30}}, audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}});
+    stopLive(); stream = st;
+    if (video.src) { video.pause(); URL.revokeObjectURL(video.src); video.removeAttribute('src'); }
+    video.muted = true; video.srcObject = stream; await video.play();
+    lastVW = 0; showMode('live'); armVFC(); mFirst = true; newFrame = true;
+  } catch (e) {
+    console.warn(e);
+    toast('Camera नहीं खुला। Claude app के अंदर camera की अनुमति नहीं होती — "Video upload" इस्तेमाल करें।');
+  }
+}
+$('#flipBtn').onclick = () => { S.facing = S.facing === 'user' ? 'environment' : 'user'; startLive(); };
+$('#closeLive').onclick = () => { if (rec) return; stopLive(); showMode(null); };
+
+/* ---------- recording ---------- */
+function pickMime() {
+  if (!window.MediaRecorder) return null;
+  for (const m of ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'])
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+async function startRec(audioTracks) {
+  const mime = pickMime();
+  if (mime === null || !cv.captureStream) { toast('इस browser में recording नहीं चलती — Chrome या Safari का नया version लें।'); return false; }
+  const vs = cv.captureStream(30);
+  const ms = new MediaStream([...vs.getVideoTracks(), ...audioTracks]);
+  try { rec = new MediaRecorder(ms, Object.assign({videoBitsPerSecond: S.res >= 1920 ? 14e6 : 8e6, audioBitsPerSecond: 192000}, mime ? {mimeType: mime} : {})); }
+  catch (e) { rec = new MediaRecorder(ms); }
+  chunks = []; cancelled = false; recMime = rec.mimeType || mime || 'video/webm';
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = finishRec;
+  rec.start(1000); recStart = Date.now();
+  $('#tally').classList.add('on');
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { wakeLock = null; }
+  return true;
+}
+function stopRec(cancel) { cancelled = !!cancel; if (rec && rec.state !== 'inactive') rec.stop(); }
+function finishRec() {
+  const r = rec; rec = null; clearInterval(recTimer);
+  $('#tally').classList.remove('on'); $('#recb').hidden = true; $('#progWrap').hidden = true;
+  $('#procBtn').hidden = false; $('#cancelBtn').hidden = true; $('#playBtn').disabled = false;
+  $('#recBtn').textContent = 'Record शुरू';
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  if (gainN) gainN.gain.value = 1;
+  if (cancelled || !chunks.length) { if (!cancelled) toast('Recording खाली रही — फिर से कोशिश करें।'); return; }
+  outBlob = new Blob(chunks, {type: recMime.split(';')[0]});
+  const ov = $('#outVid'); if (ov.src) URL.revokeObjectURL(ov.src); ov.src = URL.createObjectURL(outBlob);
+  $('#outInfo').textContent = `${cv.width}×${cv.height} · ${(outBlob.size / 1e6).toFixed(1)} MB · ${recMime.includes('mp4') ? 'MP4' : 'WebM'}`;
+  $('#sheet').hidden = false;
+}
+const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+/* frame-exact export: every decoded frame is segmented, composited and encoded — no mask lag */
+function setBusy(on) {
+  $('#procBtn').hidden = on; $('#cancelBtn').hidden = !on; $('#playBtn').disabled = on; $('#progWrap').hidden = !on;
+  $('#tally').classList.toggle('on', on);
+  document.querySelectorAll('#modelSeg button,#resSeg button,#fileIn2').forEach(b => b.disabled = on);
+}
+async function exportExact() {
+  const MB = await import('./mediabunny.min.mjs');
+  if (typeof VideoEncoder === 'undefined') return null;
+  const input = new MB.Input({source: new MB.BlobSource(curFile), formats: MB.ALL_FORMATS});
+  const vt = await input.getPrimaryVideoTrack();
+  if (!vt || !(await vt.canDecode())) return null;
+  const W = cv.width, H = cv.height, bitrate = W * H >= 1.5e6 ? 12e6 : 7e6;
+  if (!(await MB.canEncodeVideo('avc', {width: W, height: H, bitrate}))) return null;
+  const at = await input.getPrimaryAudioTrack();
+  const dur = await input.computeDuration();
+  const stats = await vt.computePacketStats(120).catch(() => null);
+  const output = new MB.Output({format: new MB.Mp4OutputFormat({fastStart: 'in-memory'}), target: new MB.BufferTarget()});
+  const vsrc = new MB.CanvasSource(cv, {codec: 'avc', bitrate, keyFrameInterval: 2});
+  output.addVideoTrack(vsrc, {frameRate: Math.round(stats && stats.averagePacketRate || 30)});
+  let asrc = null, aconf = null, ait = null, apk = null, afirst = true;
+  if (at && at.codec && output.format.getSupportedAudioCodecs().includes(at.codec) && (aconf = await at.getDecoderConfig())) {
+    asrc = new MB.EncodedAudioPacketSource(at.codec); output.addAudioTrack(asrc);
+    ait = new MB.EncodedPacketSink(at).packets()[Symbol.asyncIterator]();
+    apk = (await ait.next()).value || null;
+  }
+  const pumpAudio = async until => {
+    while (apk && apk.timestamp <= until) {
+      await asrc.add(apk, afirst ? {decoderConfig: aconf} : undefined); afirst = false;
+      apk = (await ait.next()).value || null;
+    }
+  };
+  await output.start();
+  exporting = true; mFirst = true;
+  const sink = new MB.CanvasSink(vt, {width: W, height: H, fit: 'fill', poolSize: 2});
+  const t0 = performance.now(); let n = 0;
+  try {
+    for await (const fr of sink.canvases()) {
+      if (cancelled) break;
+      const ts = Math.max(Math.round(performance.now()), lastTs + 1); lastTs = ts;
+      try { seg.segmentForVideo(fr.canvas, ts, onSeg); } catch (e) { console.warn(e); }
+      gl.bindTexture(gl.TEXTURE_2D, texV); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, fr.canvas);
+      draw();
+      if (asrc) await pumpAudio(fr.timestamp + .5);
+      await vsrc.add(fr.timestamp, fr.duration);
+      if (++n % 3 === 0) {
+        const p = dur ? Math.min(1, fr.timestamp / dur) : 0, el = (performance.now() - t0) / 1000, left = p > .02 ? el / p - el : 0;
+        $('#prog').style.width = (p * 100).toFixed(1) + '%';
+        $('#ptext').textContent = `Processing ${Math.round(p * 100)}% — ${p > .02 ? 'लगभग ' + fmt(left) + ' बाकी' : 'शुरू हो रहा है'} · screen on रखें`;
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    if (cancelled) { await output.cancel(); return 'cancel'; }
+    if (asrc) await pumpAudio(Infinity);
+    await output.finalize();
+    return new Blob([output.target.buffer], {type: 'video/mp4'});
+  } finally { exporting = false; newFrame = true; dirty = true; }
+}
+$('#procBtn').onclick = async () => {
+  if (!seg) { toast('AI model अभी लोड हो रहा है, थोड़ा रुकें।'); return; }
+  if (curFile) {
+    video.pause(); cancelled = false; setBusy(true); $('#prog').style.width = '0'; $('#ptext').textContent = 'तैयारी…';
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { wakeLock = null; }
+    let res = null;
+    try { res = await exportExact(); } catch (e) { console.error(e); res = null; }
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    setBusy(false);
+    if (res === 'cancel') return;
+    if (res) {
+      outBlob = res; recMime = 'video/mp4';
+      const ov = $('#outVid'); if (ov.src) URL.revokeObjectURL(ov.src); ov.src = URL.createObjectURL(outBlob);
+      $('#outInfo').textContent = `${cv.width}×${cv.height} · ${(outBlob.size / 1e6).toFixed(1)} MB · MP4 · frame-by-frame`;
+      $('#sheet').hidden = false; return;
+    }
+    toast('इस phone पर frame-by-frame mode नहीं चला — सामान्य mode से process कर रहा हूँ।');
+  }
+  realtimeProcess();
+};
+async function realtimeProcess() {
+  ensureAudio(); if (actx) await actx.resume().catch(() => {});
+  video.pause(); video.currentTime = 0;
+  await new Promise(ok => { const t = setTimeout(ok, 1500); video.addEventListener('seeked', () => { clearTimeout(t); ok(); }, {once:true}); });
+  if (gainN) gainN.gain.value = 0;
+  const ok = await startRec(destN ? destN.stream.getAudioTracks() : []); if (!ok) return;
+  $('#procBtn').hidden = true; $('#cancelBtn').hidden = false; $('#playBtn').disabled = true; $('#progWrap').hidden = false;
+  video.onended = () => stopRec(false);
+  recTimer = setInterval(() => {
+    const p = video.duration ? video.currentTime / video.duration : 0;
+    $('#prog').style.width = (p * 100).toFixed(1) + '%';
+    $('#ptext').textContent = `Processing ${fmt(video.currentTime)} / ${fmt(video.duration || 0)} — screen on रखें`;
+  }, 250);
+  await video.play().catch(() => { stopRec(true); toast('Video play नहीं हुआ।'); });
+}
+$('#cancelBtn').onclick = () => { video.pause(); stopRec(true); };
+$('#recBtn').onclick = async () => {
+  if (rec) { stopRec(false); return; }
+  if (!seg) { toast('AI model अभी लोड हो रहा है, थोड़ा रुकें।'); return; }
+  const ok = await startRec(stream ? stream.getAudioTracks() : []); if (!ok) return;
+  $('#recBtn').textContent = 'Stop'; $('#recb').hidden = false;
+  recTimer = setInterval(() => { $('#rect').textContent = fmt((Date.now() - recStart) / 1000); }, 500);
+};
+$('#againBtn').onclick = () => { $('#sheet').hidden = true; };
+$('#saveBtn').onclick = async () => {
+  if (!outBlob) return;
+  const d = new Date(), name = `background-studio-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.${recMime.includes('mp4') ? 'mp4' : 'webm'}`;
+  const dl = await dlP;
+  if (dl) {
+    try { await dl.save({filename: name, data: outBlob}); toast('Save हो गया'); }
+    catch (e) {
+      const c = e && e.code;
+      toast(c === 'declined' ? 'Save रद्द हुआ' : c === 'host_unavailable' ? 'यह app file save नहीं कर पाता — इस page को browser में खोलें।' : c === 'rate_limited' ? 'थोड़ा रुककर फिर दबाएँ' : 'Save नहीं हो पाया');
+    }
+    return;
+  }
+  try {
+    const f = new File([outBlob], name, {type: outBlob.type || 'video/mp4'});
+    if (navigator.canShare && navigator.canShare({files: [f]}) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { await navigator.share({files: [f]}); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = $('#outVid').src; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+};
+
+/* ---------- controls ---------- */
+const sliders = [['blurIn', 'blurV', 'blur'], ['softIn', 'softV', 'soft'], ['cutIn', 'cutV', 'cut'], ['smIn', 'smV', 'smooth'], ['wrapIn', 'wrapV', 'wrap']];
+for (const [i, o, k] of sliders) {
+  const el = $('#' + i), show = () => { S[k] = el.value / 100; $('#' + o).textContent = el.value; dirty = true; };
+  el.oninput = show; show();
+}
+$('#colorIn').oninput = e => { S.color = e.target.value; renderChips(); dirty = true; };
+function segBtns(id, key, after) {
+  $(id).onclick = e => {
+    const b = e.target.closest('button'); if (!b || rec) return;
+    S[key] = b.dataset.v; for (const x of $(id).children) x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); after();
+  };
+}
+segBtns('#modelSeg', 'model', () => loadModel(S.model));
+segBtns('#resSeg', 'res', () => { S.res = +S.res; if (mode && video.videoWidth) { A = null; setSize(video.videoWidth, video.videoHeight); dirty = true; newFrame = true; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && rec) toast('Page छोड़ने पर processing रुक जाती है — इसे खुला रखें।'); });
+}
+</script>
+</body>
