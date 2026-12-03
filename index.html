@@ -86,7 +86,7 @@ input[type=color]{width:56px;height:40px;border:0;background:none;padding:0}
         <button class="btn" id="liveBtn">Live camera से record</button>
         <p class="hint">Best quality के लिए: phone के camera app से 1080p में record करें, फिर यहाँ upload करें।</p>
       </div>
-      <div class="badge" id="status">AI model लोड हो रहा है…</div>
+      <div class="badge" id="status"></div>
       <div class="recb" id="recb" hidden>● <span id="rect">00:00</span></div>
     </div>
     <div id="progWrap" hidden><div class="prog"><i id="prog"></i></div><div class="ptext" id="ptext"></div></div>
@@ -115,9 +115,9 @@ input[type=color]{width:56px;height:40px;border:0;background:none;padding:0}
     <div class="ctl"><label for="wrapIn">Light wrap (blend) <span id="wrapV"></span></label><input type="range" id="wrapIn" min="0" max="100" value="35"></div>
 
     <p class="small">AI model</p>
-    <div class="seg grid2" id="modelSeg"><button data-v="pro" aria-pressed="true">Pro AI (upload)</button><button data-v="green" aria-pressed="false">Green screen</button><button data-v="best" aria-pressed="false">Best (Live)</button><button data-v="fast" aria-pressed="false">Fast (पुराना phone)</button></div>
+    <div class="seg grid2" id="modelSeg"><button data-v="green" aria-pressed="true">Green screen</button><button data-v="pro" aria-pressed="false">Pro AI (upload)</button><button data-v="best" aria-pressed="false">Best (Live)</button><button data-v="fast" aria-pressed="false">Fast (पुराना phone)</button></div>
     <p class="small" id="modelNote"></p>
-    <div class="colorrow" id="keyRow" hidden><input type="color" id="keyIn" value="#00b140" aria-label="Green screen का रंग"><span class="small">कपड़े का रंग (ज़रूरत हो तो बदलें)</span></div>
+    <div class="colorrow" id="keyRow" hidden><input type="color" id="keyIn" value="#00b140" aria-label="Green screen का रंग"><span class="small">कपड़े का रंग — अपने-आप पहचाना जाता है</span><button class="btn" id="autoKey" style="min-height:40px;padding:4px 12px">Auto</button></div>
     <p class="small">Output</p>
     <div class="seg" id="resSeg"><button data-v="1920" aria-pressed="true">1080p</button><button data-v="1280" aria-pressed="false">720p</button></div>
     <p class="small" id="info"></p>
@@ -149,7 +149,7 @@ import {ImageSegmenter} from './vision_bundle.mjs';
 {
 const $ = s => document.querySelector(s);
 const cv = $('#cv'), video = $('#vid');
-const S = {key:'#00b140', bg:'p0', color:'#123a8c', blur:.6, soft:.45, cut:.5, smooth:.6, wrap:.35, model:'pro', res:1920, facing:'user'};
+const S = {key:'#00b140', bg:'p0', color:'#123a8c', blur:.6, soft:.45, cut:.5, smooth:.6, wrap:.35, model:'green', res:1920, facing:'user'};
 const MODELS = {best:'models/selfie_multiclass_256x256.b64.txt', fast:'models/selfie_segmenter.b64.txt'};
 let segKey = '', mode = null, exporting = false, curFile = null, seg = null, segBusy = false, lastTs = 0, segAvg = 15, segEvery = 1, frameN = 0;
 let stream = null, rec = null, chunks = [], recMime = '', recStart = 0, recTimer = 0, outBlob = null, cancelled = false;
@@ -171,7 +171,7 @@ const FS = {
   blur: HP + 'uniform sampler2D t;uniform vec2 d;void main(){vec4 c=texture2D(t,v)*.227027;c+=(texture2D(t,v+d*1.384615)+texture2D(t,v-d*1.384615))*.316216;c+=(texture2D(t,v+d*3.230769)+texture2D(t,v-d*3.230769))*.070270;gl_FragColor=c;}',
   refine: HP + 'uniform sampler2D m,f;uniform vec2 ms;uniform float rad,lo,hi;void main(){vec3 c0=texture2D(f,v).rgb;float acc=0.,ws=0.;for(int i=-2;i<=2;i++){for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j))*ms*rad;vec3 dc=texture2D(f,v+o).rgb-c0;float w=exp(-dot(dc,dc)*30.-float(i*i+j*j)*.3);acc+=texture2D(m,v+o).r*w;ws+=w;}}float a=smoothstep(lo,hi,acc/ws);gl_FragColor=vec4(a,a,a,1.);}',
   key: HP + 'uniform sampler2D f;uniform vec3 k;uniform float sim,smo;vec2 cc(vec3 c){return vec2(-.169*c.r-.331*c.g+.5*c.b,.5*c.r-.419*c.g-.081*c.b);}void main(){vec3 c=texture2D(f,v).rgb;float d=distance(cc(c),cc(k));float a=smoothstep(sim,sim+smo,d);gl_FragColor=vec4(a,a,a,1.);}',
-  comp: HP + 'uniform sampler2D f,a,bg,bb;uniform float mode,wrap,spill;uniform vec3 col;uniform vec4 bgx;void main(){vec3 fg=texture2D(f,v).rgb;fg.g=mix(fg.g,min(fg.g,max(fg.r,fg.b)),spill);if(mode<.5){gl_FragColor=vec4(fg,1.);return;}float al=texture2D(a,v).r;vec4 s=texture2D(bb,v);vec3 bl=s.rgb/max(s.a,.004);vec3 b=bl;if(mode<1.5)b=texture2D(bg,v*bgx.xy+bgx.zw).rgb;if(mode>2.5){b=col;bl=col;}vec3 o=mix(b,fg,al);float e=al*(1.-al)*4.;o=mix(o,mix(o,bl,.65),e*wrap);gl_FragColor=vec4(o,1.);}'
+  comp: HP + 'uniform sampler2D f,a,bg,bb;uniform float mode,wrap,spill,sch;uniform vec3 col;uniform vec4 bgx;void main(){vec3 fg=texture2D(f,v).rgb;if(sch<.5)fg.g=mix(fg.g,min(fg.g,max(fg.r,fg.b)),spill);else fg.b=mix(fg.b,min(fg.b,max(fg.r,fg.g)),spill);if(mode<.5){gl_FragColor=vec4(fg,1.);return;}float al=texture2D(a,v).r;vec4 s=texture2D(bb,v);vec3 bl=s.rgb/max(s.a,.004);vec3 b=bl;if(mode<1.5)b=texture2D(bg,v*bgx.xy+bgx.zw).rgb;if(mode>2.5){b=col;bl=col;}vec3 o=mix(b,fg,al);float e=al*(1.-al)*4.;o=mix(o,mix(o,bl,.65),e*wrap);gl_FragColor=vec4(o,1.);}'
 };
 const P = {};
 function prog(fs) {
@@ -320,7 +320,7 @@ function draw() {
     pass(P.blur, B2, {d:[2 / B1.w, 0]}, {t:B1.t}); pass(P.blur, B1, {d:[0, 2 / B1.h]}, {t:B2.t});
   }
   const col = [1, 3, 5].map(i => parseInt(S.color.slice(i, i + 2), 16) / 255);
-  pass(P.comp, null, {mode:mcode, wrap:S.wrap, spill: S.model === 'green' ? 1 : 0, col, bgx:cover(bgAspect)}, {f:texV, a:A.t, bg:texBg, bb:B1.t});
+  pass(P.comp, null, {mode:mcode, wrap:S.wrap, spill: S.model === 'green' ? 1 : 0, sch: (() => { const k = hex(S.key); return k[2] > k[1] ? 1 : 0; })(), col, bgx:cover(bgAspect)}, {f:texV, a:A.t, bg:texBg, bb:B1.t});
 }
 function loop() {
   requestAnimationFrame(loop);
@@ -406,7 +406,8 @@ function noteModel() {
 }
 let loadId = 0;
 async function loadModel(key) {
-  if (key === 'pro' || key === 'green') { noteModel(); if (key === 'pro' && mode === 'file') loadRVM().catch(() => {}); key = 'best'; if (seg && segKey === 'best') return; }
+  if (key === 'green') { noteModel(); status(''); return; }
+  if (key === 'pro') { noteModel(); if (mode === 'file') loadRVM().catch(() => {}); key = 'best'; if (seg && segKey === 'best') return; }
   segKey = key;
   const id = ++loadId; seg = null; segBusy = true;
   try {
@@ -494,6 +495,7 @@ async function openFile(file) {
   if (!video.videoWidth) { toast('यह video नहीं खुला — MP4 या MOV आज़माएँ।'); return; }
   curFile = file;
   setSize(video.videoWidth, video.videoHeight); showMode('file'); mFirst = true;
+  video.addEventListener('seeked', () => { if (S.model === 'green') autoKey(video, video.videoWidth, video.videoHeight); }, {once: true});
   video.currentTime = Math.min(.1, video.duration / 2); armVFC(); newFrame = true;
   $('#playBtn').textContent = 'Preview चलाएँ';
   $('#ptext').textContent = '';
@@ -526,6 +528,7 @@ async function startLive() {
     if (video.src) { video.pause(); URL.revokeObjectURL(video.src); video.removeAttribute('src'); }
     video.muted = true; video.srcObject = stream; await video.play();
     lastVW = 0; showMode('live'); armVFC(); mFirst = true; newFrame = true;
+    setTimeout(() => { if (S.model === 'green' && mode === 'live') autoKey(video, video.videoWidth, video.videoHeight); }, 1500);
   } catch (e) {
     console.warn(e);
     toast('Camera नहीं खुला। Claude app के अंदर camera की अनुमति नहीं होती — "Video upload" इस्तेमाल करें।');
@@ -670,7 +673,7 @@ async function realtimeProcess() {
 $('#cancelBtn').onclick = () => { video.pause(); stopRec(true); };
 $('#recBtn').onclick = async () => {
   if (rec) { stopRec(false); return; }
-  if (!seg) { toast('AI model अभी लोड हो रहा है, थोड़ा रुकें।'); return; }
+  if (!seg && S.model !== 'green') { toast('AI model अभी लोड हो रहा है, थोड़ा रुकें।'); return; }
   const ok = await startRec(stream ? stream.getAudioTracks() : []); if (!ok) return;
   $('#recBtn').textContent = 'Stop'; $('#recb').hidden = false;
   recTimer = setInterval(() => { $('#rect').textContent = fmt((Date.now() - recStart) / 1000); }, 500);
@@ -711,6 +714,18 @@ function segBtns(id, key, after) {
 segBtns('#modelSeg', 'model', () => { if (S.model === 'pro' && mode === 'live') { selModel('best'); toast('Pro AI सिर्फ़ upload वाले video में चलता है।'); return; } loadModel(S.model); dirty = true; newFrame = true; });
 function selModel(v) { S.model = v; for (const x of $('#modelSeg').children) x.setAttribute('aria-pressed', x.dataset.v === v ? 'true' : 'false'); loadModel(v); dirty = true; }
 $('#keyIn').oninput = e => { S.key = e.target.value; dirty = true; };
+function autoKey(src, w, h) {
+  try {
+    const c = document.createElement('canvas'); c.width = 96; c.height = Math.max(8, Math.round(96 * h / w));
+    const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(src, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data, rs = [], gs = [], bs = [];
+    for (let i = 0; i < d.length; i += 4) { const r = d[i], G = d[i + 1], b = d[i + 2]; if (G > 40 && G > r * 1.2 && G > b * 1.1) { rs.push(r); gs.push(G); bs.push(b); } }
+    if (rs.length < c.width * c.height * .08) { toast('हरा रंग साफ़ नहीं मिला — Key रंग खुद चुनें।'); return false; }
+    const med = a => a.sort((x, y) => x - y)[a.length >> 1], hx = v => v.toString(16).padStart(2, '0');
+    S.key = '#' + hx(med(rs)) + hx(med(gs)) + hx(med(bs)); $('#keyIn').value = S.key; dirty = true; return true;
+  } catch (e) { return false; }
+}
+$('#autoKey').onclick = () => { if (mode && video.videoWidth && autoKey(video, video.videoWidth, video.videoHeight)) toast('हरा रंग पहचान लिया'); };
 noteModel();
 segBtns('#resSeg', 'res', () => { S.res = +S.res; if (mode && video.videoWidth) { A = null; setSize(video.videoWidth, video.videoHeight); dirty = true; newFrame = true; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && rec) toast('Page छोड़ने पर processing रुक जाती है — इसे खुला रखें।'); });
