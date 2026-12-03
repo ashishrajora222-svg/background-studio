@@ -157,6 +157,8 @@ let actx = null, gainN = null, destN = null, wakeLock = null;
 const dlP = (window.claude && window.claude.use) ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 
 const status = t => { $('#status').textContent = t; };
+window.addEventListener('error', e => status('गड़बड़: ' + (e.message || e.error || 'unknown') + ' — इसका screenshot भेजें'));
+window.addEventListener('unhandledrejection', e => status('गड़बड़: ' + ((e.reason && e.reason.message) || e.reason || 'unknown') + ' — इसका screenshot भेजें'));
 let toastT; const toast = t => { $('#toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', 3500); };
 
 /* ---------- WebGL ---------- */
@@ -225,6 +227,7 @@ function setSize(w, h) {
   const W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2;
   if (cv.width === W && cv.height === H && A) return;
   cv.width = W; cv.height = H;
+  if (!gl) return;
   A = fbo(Math.round(W / 2), Math.round(H / 2));
   B1 = fbo(Math.max(8, Math.round(W / 6)), Math.max(8, Math.round(H / 6)));
   B2 = fbo(B1.w, B1.h);
